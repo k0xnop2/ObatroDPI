@@ -8,7 +8,9 @@ Güvenlik düzeltmeleri öncelikle `main` dalındaki güncel sürüm için değe
 
 Güvenlik açığı ayrıntılarını lütfen herkese açık GitHub issue'larında, pull request'lerde veya tartışmalarda paylaşmayın.
 
-Tercih edilen yöntem, GitHub deposunun **Security** sekmesindeki **Report a vulnerability** seçeneğiyle özel bir güvenlik bildirimi oluşturmaktır. Bu özellik şu anda depo ayarlarında etkin değildir. Depo yöneticisi, GitHub'da **Settings → Code security and analysis → Private vulnerability reporting** bölümünden özelliği etkinleştirmelidir. Etkinleştirilene kadar, hassas teknik ayrıntıları herkese açık olarak yayımlamayın; depo sahibine GitHub profilindeki mevcut iletişim kanallarından ulaşarak özel bir bildirim yolu isteyin.
+Tercih edilen yöntem, GitHub deposunun **Security** sekmesindeki **Report a vulnerability** seçeneğiyle özel bir güvenlik bildirimi oluşturmaktır.
+
+Özelliği açmak için depo yöneticisi GitHub deposunun **Settings** → **Code security** → **Private vulnerability reporting** adımlarını izleyebilir. Depo ayarlarında **Enable** seçeneğini işaretleyip görünürlüğü doğrulayabilir.
 
 Bildiriminize mümkünse şunları ekleyin:
 
