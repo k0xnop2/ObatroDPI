@@ -1,38 +1,43 @@
 # ObatroDPI
 
-### Bağlantı sorunlarına karşı açık kaynaklı, esnek bir yardımcı
+### Tek bir proxy'den fazlası: katmanlı ve gelişmiş bir bağlantı aracı
 
-**Obatro**, Windows ve Android'de DPI (Deep Packet Inspection) tabanlı ağ filtrelerinin yol açtığı bağlantı sorunlarını aşmaya yardımcı olmak için geliştirilmiş açık kaynaklı bir ağ aracıdır. Basit bir kullanım hedefini, farklı ihtiyaçlara uyarlanabilen seçeneklerle bir araya getirir: Windows'ta panelden bağlanabilir, Android'de VPN izniyle çalıştırabilir; isterseniz kendi sunucunuzu veya WireGuard yapılandırmanızı kullanabilirsiniz.
+**Obatro**, Windows ve Android'de DPI (Deep Packet Inspection) tabanlı ağ filtrelerinin oluşturduğu bağlantı sorunlarına karşı tasarlanmış, Go tabanlı ve modüler bir ağ projesidir. Sadece bir proxy açıp kapatmaktan ibaret değildir: uygulama trafiğini yönlendirme, DNS çözümleme, TCP/TLS ve QUIC davranışları, platforma özel entegrasyonlar ve isteğe bağlı uzak tünel desteği aynı projede bir araya gelir.
 
-Obatro'nun güçlü yanı tek bir çalışma biçimine bağlı kalmamasıdır. Günlük kullanım için kolay bir başlangıç sunarken, kendi sunucusunu kurmak veya gelişmiş ağ seçeneklerini incelemek isteyenlere de yapılandırılabilir bir altyapı sağlar. Kaynak kodu ve kurulum dosyaları arşivde yer aldığından, nasıl çalıştığını inceleyebilir ve GPL lisansı koşulları içinde geliştirmeye katkıda bulunabilirsiniz.
+Obatro'nun hedefi gelişmiş seçenekleri tek bir karmaşık komut satırına yığmak değil; temel kullanım için anlaşılır bir kontrol sunarken, ayrıntılı kontrol isteyenlere de kaynak kodu ve yapılandırma seçenekleri sağlamaktır. Windows'taki yerel panelden veya Android uygulamasından başlatabilir; hangi trafiğin doğrudan, hangisinin tünel üzerinden ilerleyeceğini ihtiyacınıza göre düzenleyebilirsiniz.
 
 > **Önemli:** Obatro anonimlik aracı değildir. Kendi sunucunuz ya da WireGuard tüneli olmadan trafiğiniz şifrelenmez ve genel IP adresiniz değişmez. Ağınızın kullanım kurallarına ve yerel mevzuata uygun kullanın.
 
-## Neden Obatro?
+## Neden gelişmiş bir proje?
 
-- **İki platform, tek proje:** Windows ve Android için ayrı kullanım yolları; Windows'ta yerel panel, Android'de VPN hizmeti.
-- **İhtiyacınıza göre seçim:** Yerel proxy ve isteğe bağlı paket motoru; dilerseniz kendi sunucunuz veya WireGuard üzerinden tünel.
-- **Esnek bağlantı seçenekleri:** Kendi sunucusuna bağlanırken HTTP/3 ya da TLS/TCP taşıması kullanılabilir.
-- **Bağlantı yöntemlerinde uyarlanabilirlik:** TLS/TCP bölme, sıra değiştirme ve QUIC için yapılandırılabilir seçenekler sunar. Bazı yöntemler site başına hatırlanır; yanıt alınamadığında alternatif yöntemler devreye girebilir.
-- **İncelenebilir kaynak:** Kodları GitHub üzerinden dosya dosya inceleyebilir veya indirilebilir ZIP arşivini kullanabilirsiniz.
+Obatro, birbirinden farklı ağ katmanlarını aynı akışta ele alır. Yerel proxy ve yönlendirme mantığı; DNS-over-HTTPS, TLS/TCP işleme, QUIC seçenekleri ve isteğe bağlı tünel katmanlarıyla birlikte çalışır. Windows ve Android'in birbirinden farklı ağ API'leri de platforma özel dosyalar ve entegrasyonlarla ele alınır. Bu yapı, projeyi tek amaçlı bir proxy'den daha kapsamlı ve incelenebilir bir ağ yazılımı hâline getirir.
+
+### Öne çıkan teknik parçalar
+
+- **Trafik yönlendirme:** Alan adına göre doğrudan bağlantı veya tünel seçilebilir. Yerel proxy, DNS çözümleme ve kullanıcı tercihleri aynı yapılandırma etrafında çalışır.
+- **Uyarlanabilir bağlantı yöntemleri:** TLS/TCP trafiği için bölme, sıra değiştirme ve başka paket işleme seçenekleri bulunur. Yanıt geciktiğinde alternatif yöntemler devreye girebilir; başarılı yöntemler site bazında hatırlanabilir.
+- **QUIC ve HTTP/3 farkındalığı:** QUIC için farklı davranış seçenekleri vardır; tünel tarafında HTTP/3 kullanılabilir. UDP'nin kullanılamadığı bağlantılarda TLS/TCP taşımasına geçiş desteklenir.
+- **İsteğe bağlı uzak tünel:** Kendi sunucunuzla bağlantı kurabilir veya bir WireGuard yapılandırması kullanabilirsiniz. Böylece yerel kullanım ile tünelli kullanım, aynı uygulama içinde farklı ihtiyaçlara göre seçilebilir.
+- **Birden fazla platform katmanı:** Windows'ta sistem proxy'si ve isteğe bağlı WinDivert tabanlı paket motoru; Android'de sistemin VPN hizmeti üzerinden çalışan uygulama bulunur.
+- **Kullanılabilir kontrol ve gözlemlenebilir kaynak:** Windows paneli, Android arayüzü, testler, derleme iş akışı ve kurulum betikleri kaynak paketinde yer alır.
 
 ## Platformlar ve kullanım
 
 ### Windows
 
-Uygulama yerel kontrol panelini `http://127.0.0.1:8880` adresinde açar. Temel kullanımda panelden **Bağlan** düğmesine basmanız yeterlidir. Daha gelişmiş paket motoru WinDivert dosyalarını ve yönetici iznini gerektirir; bu özelliği açmadan önce [`source/README.md`](./source/README.md) dosyasındaki yönergeleri okuyun. İşletim sisteminin proxy ayarları kullanıldığı için, beklenmeyen kapanma durumlarında proxy ayarlarını kontrol edin.
+Uygulama yerel kontrol panelini `http://127.0.0.1:8880` adresinde açar. Temel kullanımda panelden **Bağlan** düğmesine basmanız yeterlidir. Sistem proxy'si ve gelişmiş paket motoru ayrı seçeneklerdir; paket motoru WinDivert dosyalarını ve yönetici iznini gerektirir. Beklenmeyen kapanma durumlarında Windows proxy ayarlarını kontrol edin. Ayrıntılar [`source/README.md`](./source/README.md) dosyasındadır.
 
 ### Android
 
-Android 10+ arm64 cihazlarda APK'yı kurup **Bağlan**'a basın ve Android'in VPN bağlantı iznini onaylayın. Paket motoru Android sürümünde yer almaz. APK imza ve güncelleme notları [`source/README.md`](./source/README.md) dosyasında açıklanmıştır.
+Android 10+ arm64 cihazlarda APK'yı kurup **Bağlan**'a basın ve Android'in VPN bağlantı iznini onaylayın. Android'in ağ entegrasyonu, Windows paket motorundan ayrı bir uygulama katmanıdır; paket motoru Android sürümünde yer almaz. APK imza ve güncelleme notları [`source/README.md`](./source/README.md) dosyasında açıklanmıştır.
 
 ### Kendi sunucunuz veya WireGuard
 
-İsteğe bağlı tünel desteği, kendi sunucusunu kullanmak isteyenlere ek bir seçenek sunar; HTTP/3 bağlantısı kullanılır ve UDP'nin kullanılamadığı durumlarda TLS/TCP taşımasına düşebilir. WireGuard sağlayıcınızın `.conf` dosyasını da kullanabilirsiniz. Sunucu kurulum adımları ve yapılandırma ayrıntıları [`source/README.md`](./source/README.md) dosyasında yer alır.
+Tünel kullanmak isteyenler kendi sunucusunu kurup HTTP/3 bağlantısı kullanabilir; UDP'nin kullanılamadığı durumlarda TLS/TCP taşımasına düşülebilir. Alternatif olarak bir WireGuard sağlayıcısının `.conf` dosyasını kullanabilirsiniz. Sunucu kurulumu ve yapılandırma ayrıntıları [`source/README.md`](./source/README.md) dosyasındadır.
 
 ## Kodlara göz atın
 
-ZIP'in içindeki proje dosyaları, kodları GitHub'da tek tek inceleyebilmeniz için [`source/`](./source/) klasörüne çıkarıldı. İndirmek isteyenler için [`obatro-acik-kaynak.zip`](./obatro-acik-kaynak.zip) de depoda duruyor. Go kaynakları aynı modül içinde derlenebilmesi için birlikte tutuluyor; aşağıdaki başlıklar ilgili dosyalara hızlıca ulaşmanızı sağlar.
+Kaynak kodunu GitHub'da tek tek inceleyebilmeniz için ZIP'in içindeki proje dosyaları [`source/`](./source/) klasörüne çıkarıldı. İndirmek isteyenler için [`obatro-acik-kaynak.zip`](./obatro-acik-kaynak.zip) arşivi de korunuyor. Go kaynak dosyaları aynı modül içinde derlenebilmeleri için birlikte tutuluyor; aşağıdaki başlıklar ilgili bileşenlere hızlıca ulaşmanızı sağlar.
 
 ### Uygulama ve arayüz
 
