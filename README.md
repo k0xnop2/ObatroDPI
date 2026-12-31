@@ -83,5 +83,3 @@ Obatro'nun çalışma şekli seçtiğiniz bağlantı yoluna bağlıdır. Tünel 
 ## Lisans ve atıf
 
 Obatro **GNU Genel Kamu Lisansı v3.0 (GPL-3.0-only)** ile lisanslanmıştır; tam metin [`LICENSE`](./LICENSE) dosyasındadır. GPLv3, dağıtılan türev çalışmaların aynı lisans altında kaynak koduyla sunulmasını ve mevcut telif/lisans bildirimlerinin korunmasını gerektirir. ObatroDPI kodunu kullanırken lütfen kaynak depoya atıf verin.
-
-Güvenlik açığı bildirme yönergeleri için [`SECURITY.md`](./SECURITY.md) dosyasına bakın.
