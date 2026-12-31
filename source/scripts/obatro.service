@@ -1,0 +1,16 @@
+[Unit]
+Description=Obatro tunel sunucusu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/obatro.env
+ExecStart=/usr/local/bin/obatro-server -server -listen :443
+StateDirectory=obatro
+WorkingDirectory=/var/lib/obatro
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

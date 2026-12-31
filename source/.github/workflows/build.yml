@@ -1,0 +1,56 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go mod tidy
+      - run: CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o android/app/src/main/jniLibs/arm64-v8a/libobatro.so
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obatro-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go mod tidy
+      - run: go vet ./...
+      - run: go test -v -timeout 5m ./...
+      - run: |
+          mkdir dist
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/Obatro.exe
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/obatro-console.exe
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/obatro-server-linux
+      - run: |
+          curl -fsSL -o wd.zip https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip
+          unzip -q wd.zip
+          cp WinDivert-2.2.2-A/x64/WinDivert.dll WinDivert-2.2.2-A/x64/WinDivert64.sys dist/
+          cp WinDivert-2.2.2-A/LICENSE dist/WinDivert-LICENSE.txt
+          cp scripts/yonetici-olarak-baslat.bat dist/
+          cp go.mod go.sum dist/
+          cp scripts/obatro.service scripts/sunucu-kur.sh dist/
+      - run: GOOS=windows go vet ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obatro
+          path: dist/

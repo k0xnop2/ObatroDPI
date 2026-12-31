@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Obatro</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f4;--card:#fff;--line:#d5dde4;--fg:#14222e;--dim:#5a6b79;--on:#00785f;--onfg:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e171f;--card:#17232e;--line:#2a3b49;--fg:#e6eef4;--dim:#93a6b5;--on:#3fd0ac;--onfg:#052a21;--bad:#ff8a80}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:540px;margin:auto;padding:16px 16px 96px}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:22px 0 8px}p{margin:6px 0}
+.hero{text-align:center;padding:18px 0 8px}
+.line{display:flex;align-items:center;gap:10px;margin:14px 0}
+.line i{flex:1;border-top:3px solid var(--line)}
+.on~i,.line:has(.on) i{border-top:6px dotted var(--on)}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);cursor:pointer}
+button:disabled{opacity:.5}:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+#power{width:148px;height:148px;border-radius:50%;border:3px solid var(--line);font-size:18px;flex:none}
+#power.on{background:var(--on);border-color:var(--on);color:var(--onfg)}
+#state{font-size:24px;font-weight:650;margin:0}.dim{color:var(--dim);font-size:13px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0;background:var(--line);padding:4px;border-radius:14px}
+nav button{border:0;background:transparent;padding:6px 2px;font-size:14px}
+nav button[aria-selected=true]{background:var(--card)}
+.card{background:var(--card);border-radius:14px;padding:6px 16px 14px;margin-bottom:12px}
+label{display:block;margin-top:12px;font-size:13px;color:var(--dim)}
+label.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--fg)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;min-height:44px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg)}
+input[type=checkbox]{width:20px;min-height:20px;flex:none;accent-color:var(--on)}
+.row{display:flex;gap:8px}.row input{min-width:0;flex:1}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 0}dt{font-size:13px;color:var(--dim)}dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px}summary::before{content:"+";width:14px}[open]>summary::before{content:"−"}
+table{width:100%;border-collapse:collapse}td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ok{color:var(--on);font-weight:600}.bad{color:var(--bad)}
+pre{max-height:260px;overflow:auto;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:0 16px calc(12px + env(safe-area-inset-bottom));max-width:540px;margin:auto;display:grid;gap:8px}
+#msg{margin:0;background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px}#msg.bad{background:var(--bad);color:var(--card)}#msg:empty{display:none}
+#save{background:var(--on);border-color:var(--on);color:var(--onfg)}
+</style></head><body><main>
+<header><h1>Obatro</h1></header>
+<div class="hero">
+<div class="line"><i></i><button id="power">Bağlan</button><i></i></div>
+<p id="state" role="status">Bağlı değil</p>
+<p class="dim" id="detail"></p>
+</div>
+<nav role="tablist"><button role="tab" data-t="home" aria-selected="true">Durum</button><button role="tab" data-t="sites">Siteler</button><button role="tab" data-t="srv">Sunucu</button><button role="tab" data-t="adv">Gelişmiş</button></nav>
+
+<div data-p="home">
+<div class="card"><label class="check"><input id="vpn" type="checkbox">Tüm uygulamaları kapsa (yönetici gerekir)</label>
+<label class="check"><input id="shield" type="checkbox">Oyun Kalkanı: oyun paketlerine dokunma</label>
+<label for="quic">QUIC (HTTP/3) trafiği</label><select id="quic"><option value="block">Engelle (önerilen)</option><option value="split">Parçala</option><option value="fake">Parçala + sahte paket</option><option value="frag">Parçala + sahte + IP parçalama</option></select></div>
+<div class="card"><dl><div><dt>Açık bağlantı</dt><dd id="s-active">0</dd></div><div><dt>Toplam</dt><dd id="s-total">0</dd></div><div><dt>Gönderilen</dt><dd id="s-up">0 B</dd></div><div><dt>Alınan</dt><dd id="s-down">0 B</dd></div></dl></div>
+</div>
+
+<div data-p="sites" hidden>
+<div class="card"><h2>Bir siteyi sına</h2>
+<div class="row"><input id="host" value="discord.com" aria-label="Alan adı"><button id="probe">Sına</button></div>
+<p><button id="auto">Yaygın siteleri otomatik ayarla</button></p><table id="res"></table></div>
+<div class="card"><label for="direct">Dokunulmayacak siteler (banka, devlet)</label><textarea id="direct" rows="4"></textarea>
+<label for="tunnel">Sunucundan geçecek siteler</label><textarea id="tunnel" rows="3"></textarea></div>
+<details class="card"><summary>Öğrenilen yöntemler</summary><p class="dim" id="nolearn">Henüz yok. Bağlanıp bir site açınca burada görünür.</p><table id="learned"></table><p><button id="forget">Öğrenilenleri sil</button></p></details>
+</div>
+
+<div data-p="srv" hidden>
+<div class="card"><h2>Kendi sunucun</h2>
+<label for="code">Bağlantı kodunu yapıştır, alanlar kendiliğinden dolar</label><input id="code" type="password" placeholder="obatro://…" autocomplete="off">
+<p><button id="test">Tüneli sına</button></p>
+<details><summary>Elle ayarla</summary>
+<label for="server">Adres (ip:443, boşsa kapalı)</label><input id="server">
+<label for="key">Anahtar</label><input id="key" type="password">
+<label for="fingerprint">Parmak izi</label><input id="fingerprint">
+<label for="ech">ECH anahtarı (isteğe bağlı)</label><input id="ech" spellcheck="false">
+<label for="sni">Gösterilecek alan adı (SNI)</label><input id="sni">
+<label for="transport">Taşıyıcı</label><select id="transport"><option value="auto">Otomatik</option><option value="h3">Yalnızca HTTP/3</option><option value="tcp">Yalnızca TCP</option></select>
+<label class="check"><input id="udptunnel" type="checkbox">Oyun ve ses trafiği de sunucudan geçsin</label>
+<label class="check"><input id="chaff" type="checkbox">Örtü trafiği (yalnızca TCP)</label></details></div>
+<details class="card"><summary>Hazır VPN kullan (WireGuard)</summary><p class="dim">.conf dosyasının içini yapıştır; kaydedilir ve bağlanır.</p>
+<textarea id="wg" rows="5" placeholder="[Interface] …" aria-label="WireGuard ayarı" spellcheck="false"></textarea></details>
+</div>
+
+<div data-p="adv" hidden>
+<div class="card" id="engine-box"><h2>Paket motoru</h2>
+<label class="check"><input id="engine" type="checkbox">Sahte paket gönder (yönetici gerekir)</label>
+<label class="check"><input id="autottl" type="checkbox">TTL’i kendiliğinden ayarla</label>
+<label class="check"><input id="badsum" type="checkbox">TTL yerine bozuk sağlama kullan</label>
+<label class="check"><input id="syndecoy" type="checkbox">Bağlantı başında sahte SYN gönder</label>
+<label class="check"><input id="rstfilter" type="checkbox">Sahte bağlantı kesmeleri (RST) yok say</label></div>
+<div class="card"><label for="ttl">Sahte paket TTL değeri (3–8 deneyin)</label><input id="ttl" type="number" min="1" max="32"></div>
+<details class="card"><summary>Kayıtlar</summary><pre id="log"></pre></details>
+<button id="quit">Obatro’yu kapat</button>
+</div>
+</main>
+<div class="dock"><p id="msg" role="alert"></p><button id="save" hidden>Değişiklikleri kaydet</button></div>
+<script>
+const T="__TOKEN__",$=i=>document.getElementById(i),F=["ech","sni","wg","direct","tunnel","server","key","fingerprint"],B=["shield","vpn","chaff","engine","badsum","udptunnel","autottl","syndecoy","rstfilter"];
+async function api(p,body){const r=await fetch("/api/"+p,{method:"POST",headers:{"X-Token":T},body});if(!r.ok)throw new Error(await r.text());return r.json()}
+let timer;const say=(t,bad)=>{clearTimeout(timer);$("msg").textContent=t;$("msg").className=bad?"bad":"";if(t)timer=setTimeout(()=>$("msg").textContent="",bad?8000:3000)};
+const size=n=>{const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]};
+let loaded=false;
+function fill(table,rows){table.textContent="";for(const cells of rows){const tr=table.insertRow();for(const [text,cls] of cells){const td=tr.insertCell();td.textContent=text;if(cls)td.className=cls}}}
+async function refresh(){try{const s=await api("state");
+if(!loaded){F.forEach(k=>$(k).value=s.config[k]||"");B.forEach(k=>$(k).checked=!!s.config[k]);$("ttl").value=s.config.ttl||4;$("transport").value=s.config.transport||"auto";$("quic").value=s.config.quic||"block";loaded=true}
+$("power").textContent=s.on?"Bağlantıyı kes":"Bağlan";$("power").className=s.on?"on":"";
+if(A)s.on=A.vpnRunning();
+$("state").textContent=s.on?"Bağlı":"Bağlı değil";
+$("detail").textContent=(!s.on?"Başlamak için Bağlan’a bas":s.vpn||A?"Yerel VPN açık":"Sistem proxy’si açık")+(s.config.server?", sunucu: "+(s.transport||"henüz kullanılmadı"):"");
+for(const k of ["active","total"])$("s-"+k).textContent=s.stats[k];
+for(const k of ["up","down"])$("s-"+k).textContent=size(s.stats[k]);
+const L=Object.entries(s.learned).sort();$("nolearn").hidden=L.length>0;fill($("learned"),L.map(([h,m])=>[[h],[m,"dim"]]));
+$("log").textContent=s.logs.slice().reverse().join("\n")}catch(e){say("Obatro çalışmıyor. Uygulamayı yeniden başlat.",true)}}
+const A=window.Android;
+async function power(){try{if(A){const want=!A.vpnRunning(),s=await api("state");if(s.on!==want)await api("toggle");A.setVpn(want)}else await api("toggle");say("")}catch(e){say(e.message,true)}refresh()}
+$("power").onclick=power;
+if(A){document.body.classList.add("app");$("vpn").closest("label").hidden=true;$("engine-box").hidden=true;
+$("quic").querySelector('[value="frag"]').remove();$("quit").hidden=true}
+$("save").onclick=()=>{if(!loaded)return;const c={ttl:+$("ttl").value||4,transport:$("transport").value,quic:$("quic").value};B.forEach(k=>c[k]=$(k).checked);F.forEach(k=>c[k]=$(k).value.trim());return api("config",JSON.stringify(c)).then(()=>{$("save").hidden=true;say("Ayarlar kaydedildi")}).catch(e=>say(e.message,true))};
+$("vpn").onchange=()=>$("save").onclick();
+$("wg").onpaste=()=>setTimeout(async()=>{await $("save").onclick();if($("msg").className!=="bad"&&!$("power").classList.contains("on"))$("power").onclick()});
+$("auto").onclick=async()=>{const b=$("auto"),rows=[];b.disabled=true;
+for(const h of ["discord.com","gateway.discord.gg","cdn.discordapp.com","roblox.com"]){say("Sınanıyor: "+h);
+try{const ok=(await api("probe?host="+h)).filter(x=>x.ok).sort((x,y)=>x.ms-y.ms)[0];rows.push([[h],[ok?ok.name:"açılamadı",ok?"ok":"bad"]])}catch(e){rows.push([[h],[e.message,"bad"]])}
+fill($("res"),rows)}say("Otomatik ayar bitti");b.disabled=false;refresh()};
+$("test").onclick=async()=>{const b=$("test");b.disabled=true;say("Tünel sınanıyor");
+try{const r=await api("tunneltest");say("Tünel çalışıyor: "+r.transport+", "+r.ms+" ms")}catch(e){say("Tünel kurulamadı: "+e.message,true)}b.disabled=false};
+$("probe").onclick=async()=>{const b=$("probe");b.disabled=true;fill($("res"),[[["Deneniyor","dim"]]]);
+try{const r=await api("probe?host="+encodeURIComponent($("host").value));fill($("res"),r.map(x=>[[x.name],[x.ok?"çalışıyor":"başarısız",x.ok?"ok":"bad"],[x.ms+" ms","dim"]]))}
+catch(e){fill($("res"),[[[e.message,"bad"]]])}b.disabled=false};
+$("code").oninput=()=>{const m=$("code").value.trim().match(/^obatro:\/\/([^@]+)@([^#\s]+)#([0-9a-f:]+)(?:\?ech=([A-Za-z0-9+\/=]+))?$/i);
+if(!m)return;$("key").value=m[1];$("server").value=m[2];$("fingerprint").value=m[3];$("ech").value=m[4]||"";$("code").value="";$("save").hidden=false;say("Kod okundu. Şimdi kaydet.")};
+$("forget").onclick=()=>api("forget").then(()=>say("Öğrenilen yöntemler silindi")).then(refresh).catch(e=>say(e.message,true));
+$("quit").onclick=()=>api("quit").then(()=>{document.body.textContent="Obatro kapatıldı."});
+const dirty=e=>{if(!["host","code","vpn"].includes(e.target.id))$("save").hidden=false};
+document.querySelector("main").addEventListener("input",dirty);
+for(const t of document.querySelectorAll("[data-t]"))t.onclick=()=>{
+for(const o of document.querySelectorAll("[data-t]"))o.setAttribute("aria-selected",o===t);
+for(const p of document.querySelectorAll("[data-p]"))p.hidden=p.dataset.p!==t.dataset.t};
+refresh();setInterval(refresh,2000);
+</script></body></html>
