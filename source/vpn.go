@@ -174,7 +174,7 @@ func dnsName(q []byte) string {
 
 // dohExchange, ham DNS sorgusunu DoH ile iletir (RFC 8484).
 func dohExchange(ctx context.Context, q []byte) ([]byte, error) {
-	last := errors.New("DoH sunucusu yok")
+	var last error = trErr("DoH sunucusu yok")
 	for i, s := range dohServers {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 			"https://"+s.host+"/dns-query", bytes.NewReader(q))
@@ -192,7 +192,7 @@ func dohExchange(ctx context.Context, q []byte) ([]byte, error) {
 		if err == nil && resp.StatusCode == http.StatusOK && len(b) >= 12 {
 			return b, nil
 		}
-		last = errors.New("DoH yanıtı geçersiz")
+		last = trErr("DoH yanıtı geçersiz")
 	}
 	return nil, last
 }
@@ -237,7 +237,7 @@ func (p *Proxy) Transparent(client net.Conn, dst string) {
 	}
 	server, resp, err := p.route(context.Background(), host, net.JoinHostPort(host, port), direct, hello)
 	if err != nil {
-		log.Printf("%s: tüm yöntemler başarısız: %v", host, err)
+		log.Printf(tr("%s: tüm yöntemler başarısız: %v"), host, err)
 		return
 	}
 	defer server.Close()

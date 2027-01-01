@@ -31,7 +31,7 @@ const (
 )
 
 // errRefused: sunucuya ulaşıldı ama isteği kabul etmedi; TCP'ye düşmenin anlamı yok.
-var errRefused = errors.New("sunucu isteği reddetti")
+var errRefused = trErr("sunucu isteği reddetti")
 
 func quicConfig() *quic.Config {
 	return &quic.Config{
@@ -70,7 +70,7 @@ func (h *h3Client) conn(ctx context.Context) (*http3.ClientConn, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
-		return nil, errors.New("tünel kapatıldı")
+		return nil, trErr("tünel kapatıldı")
 	}
 	if h.cc != nil && h.cc.Context().Err() == nil {
 		return h.cc, nil
@@ -142,12 +142,12 @@ func openStream(ctx context.Context, cc *http3.ClientConn, req *http.Request, da
 		select {
 		case <-cc.ReceivedSettings():
 		case <-cc.Context().Done():
-			return nil, errors.New("bağlantı kapandı")
+			return nil, trErr("bağlantı kapandı")
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 		if s := cc.Settings(); !s.EnableExtendedConnect || !s.EnableDatagrams {
-			return nil, fmt.Errorf("%w: CONNECT-UDP desteklenmiyor", errRefused)
+			return nil, fmt.Errorf(tr("%w: CONNECT-UDP desteklenmiyor"), errRefused)
 		}
 	}
 	str, err := cc.OpenRequestStream(ctx)
@@ -406,7 +406,7 @@ func accept(w http.ResponseWriter) *http3.Stream {
 func serveH3TCP(w http.ResponseWriter, r *http.Request, allowPrivate bool) {
 	s, err := dialTarget(r.Context(), "tcp", r.Host, allowPrivate)
 	if err != nil {
-		http.Error(w, "hedefe bağlanılamadı", http.StatusBadGateway)
+		http.Error(w, tr("hedefe bağlanılamadı"), http.StatusBadGateway)
 		return
 	}
 	defer s.Close()
@@ -437,16 +437,16 @@ func serveH3TCP(w http.ResponseWriter, r *http.Request, allowPrivate bool) {
 func serveH3UDP(w http.ResponseWriter, r *http.Request, allowPrivate bool) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, udpPrefix), "/")
 	if !strings.HasPrefix(r.URL.Path, udpPrefix) || len(parts) < 2 {
-		http.Error(w, "geçersiz yol", http.StatusBadRequest)
+		http.Error(w, tr("geçersiz yol"), http.StatusBadRequest)
 		return
 	}
 	if p, err := strconv.Atoi(parts[1]); err != nil || p < 1 || p > 65535 {
-		http.Error(w, "geçersiz port", http.StatusBadRequest)
+		http.Error(w, tr("geçersiz port"), http.StatusBadRequest)
 		return
 	}
 	s, err := dialTarget(r.Context(), "udp", net.JoinHostPort(parts[0], parts[1]), allowPrivate)
 	if err != nil {
-		http.Error(w, "hedefe bağlanılamadı", http.StatusBadGateway)
+		http.Error(w, tr("hedefe bağlanılamadı"), http.StatusBadGateway)
 		return
 	}
 	defer s.Close()

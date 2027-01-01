@@ -159,7 +159,7 @@ func (t *TunnelClient) tlsConfig() *tls.Config {
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			sum := sha256.Sum256(cs.PeerCertificates[0].Raw)
 			if hex.EncodeToString(sum[:]) != want {
-				return errors.New("sunucu parmak izi uyuşmuyor")
+				return trErr("sunucu parmak izi uyuşmuyor")
 			}
 			return nil
 		},
@@ -200,7 +200,7 @@ func (t *TunnelClient) fallback(err error) bool {
 	t.mu.Lock()
 	t.h3Down = time.Now().Add(time.Minute)
 	t.mu.Unlock()
-	log.Printf("HTTP/3 kurulamadı, TCP tüneli kullanılıyor: %v", err)
+	log.Printf(tr("HTTP/3 kurulamadı, TCP tüneli kullanılıyor: %v"), err)
 	return true
 }
 
@@ -227,7 +227,7 @@ func (t *TunnelClient) Dial(ctx context.Context, target string) (net.Conn, error
 			return nil, err
 		}
 	} else if t.Mode == "h3" {
-		return nil, errors.New("tünel kapatıldı")
+		return nil, trErr("tünel kapatıldı")
 	}
 	f, err := t.dialFramed(ctx, target)
 	if err != nil {
@@ -251,7 +251,7 @@ func (t *TunnelClient) DialUDP(ctx context.Context, target string) (datagram, er
 			return nil, err
 		}
 	} else if t.Mode == "h3" {
-		return nil, errors.New("tünel kapatıldı")
+		return nil, trErr("tünel kapatıldı")
 	}
 	f, err := t.dialFramed(ctx, "udp:"+target)
 	if err != nil {
@@ -291,7 +291,7 @@ func (t *TunnelClient) dialFramed(ctx context.Context, target string) (*framed, 
 	}
 	if err != nil || string(ok) != "OK" {
 		f.Close()
-		return nil, errors.New("tünel bağlantısı reddedildi")
+		return nil, trErr("tünel bağlantısı reddedildi")
 	}
 	c.SetDeadline(time.Time{})
 	if t.Chaff {
@@ -333,7 +333,7 @@ func dialTarget(ctx context.Context, network, target string, allowPrivate bool) 
 	if err != nil {
 		return nil, err
 	}
-	err = errors.New("izin verilen adres yok")
+	err = trErr("izin verilen adres yok")
 	for _, ip := range ips {
 		if !allowPrivate && !publicIP(ip) {
 			continue
@@ -449,7 +449,7 @@ func loadCert(path string) (tls.Certificate, string, error) {
 
 func runServer(listen, key, echName string) error {
 	if len(key) < 16 {
-		return errors.New("-key en az 16 karakter olmalı")
+		return trErr("-key en az 16 karakter olmalı")
 	}
 	cert, fp, err := loadCert("obatro-server.pem")
 	if err != nil {
@@ -473,7 +473,7 @@ func runServer(listen, key, echName string) error {
 		return err
 	}
 	go func() { log.Fatal(newH3Server(key, cert, false, ech.keys()...).Serve(ul)) }()
-	log.Printf("Tünel sunucusu %s üzerinde (HTTP/3 udp, TLS tcp). Parmak izi: %s", listen, fp)
-	log.Printf("ECH (dış ad %s): %s", ech.Name, ech.code())
+	log.Printf(tr("Tünel sunucusu %s üzerinde (HTTP/3 udp, TLS tcp). Parmak izi: %s"), listen, fp)
+	log.Printf(tr("ECH (dış ad %s): %s"), ech.Name, ech.code())
 	return serveTunnel(l, key, false)
 }

@@ -92,6 +92,7 @@ const (
 	tcpFIN = 1 << 0
 	tcpSYN = 1 << 1
 	tcpRST = 1 << 2
+	tcpPSH = 1 << 3
 	tcpACK = 1 << 4
 )
 
@@ -163,6 +164,79 @@ func (p packet) fake(data []byte, ttl int, badSum bool) []byte {
 		b[at] ^= 0x55
 	}
 	return b
+}
+
+// ttlLadder: base ve altındaki iki TTL. Üstüne çıkmaz, sahte paket sunucuya varmasın.
+func ttlLadder(base int) []int {
+	if base <= 0 {
+		return []int{base}
+	}
+	seen := map[int]bool{}
+	var out []int
+	for _, d := range [3]int{-2, -1, 0} {
+		t := base + d
+		if t < 1 || t > 32 || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	if len(out) == 0 {
+		out = []int{base}
+	}
+	return out
+}
+
+// tcpSplit, veriyi cut konumundan iki TCP segmentine böler.
+func (p packet) tcpSplit(cut int) [][]byte {
+	if p.proto != 6 {
+		return nil
+	}
+	data := p.data()
+	if cut <= 0 || cut >= len(data) {
+		return nil
+	}
+	seq := binary.BigEndian.Uint32(p.b[p.ihl+4:])
+	flags := p.b[p.ihl+13]
+	mk := func(d []byte, seqOff uint32, keepPSH bool) []byte {
+		b := append(append([]byte{}, p.b[:p.payload]...), d...)
+		f := flags &^ tcpPSH
+		if keepPSH {
+			f = flags
+		}
+		binary.BigEndian.PutUint32(b[p.ihl+4:], seq+seqOff)
+		b[p.ihl+13] = f
+		q := packet{b: b, proto: p.proto, ihl: p.ihl, payload: p.payload}
+		q.fix()
+		return b
+	}
+	return [][]byte{mk(data[:cut], 0, false), mk(data[cut:], uint32(cut), true)}
+}
+
+// Bu kadar gönderimden sonra bölme bırakılır.
+const splitRetry = 2
+
+// retryGuard, yeniden gönderimleri sayar.
+type retryGuard map[string]retryEntry
+
+type retryEntry struct {
+	n    int
+	last time.Time
+}
+
+func (g retryGuard) allow(p packet, now time.Time) bool {
+	key := string(p.addrs()) + string(p.b[p.ihl:p.ihl+8]) // adresler, portlar, sıra no
+	e := g[key]
+	if now.Sub(e.last) > time.Minute {
+		e.n = 0
+	}
+	if len(g) >= 4096 {
+		clear(g)
+	}
+	e.n++
+	e.last = now
+	g[key] = e
+	return e.n <= splitRetry
 }
 
 // fakeSYN, gerçek bir SYN paketinin başlığını kopyalayıp sıra numarasını
@@ -240,17 +314,22 @@ func junk(n int) []byte {
 	return b
 }
 
-// ipFragment, bir IPv4 paketini iki IP parçasına böler. Sunucunun işletim sistemi
-// bunları birleştirir; birleştirmeyen DPI UDP verisinin tamamını göremez.
-// IPv6 ya da çok küçük pakette nil döner.
-func ipFragment(b []byte) [][]byte {
-	if len(b) < 20 || b[0]>>4 != 4 {
+// ipFragmentN, IPv4 paketini en çok n parçaya böler. Bölünemezse nil.
+func ipFragmentN(b []byte, n int) [][]byte {
+	if len(b) < 20 || b[0]>>4 != 4 || n < 2 {
 		return nil
 	}
 	ihl := int(b[0]&15) * 4
 	body := b[ihl:]
-	cut := len(body) / 2 &^ 7 // parça konumu 8 baytın katı olmalı
-	if cut < 8 {
+	var cuts []int
+	for i := 1; i < n; i++ {
+		c := (i * len(body) / n) &^ 7 // 8 baytın katı
+		if c < 8 || c >= len(body) || (len(cuts) > 0 && c <= cuts[len(cuts)-1]) {
+			continue
+		}
+		cuts = append(cuts, c)
+	}
+	if len(cuts) == 0 {
 		return nil
 	}
 	id := binary.BigEndian.Uint16(b[4:])
@@ -259,14 +338,25 @@ func ipFragment(b []byte) [][]byte {
 		rand.Read(r[:])
 		id = binary.BigEndian.Uint16(r[:])
 	}
-	part := func(data []byte, flags uint16) []byte {
+	part := func(data []byte, off int, more bool) []byte {
 		f := append(append([]byte{}, b[:ihl]...), data...)
 		binary.BigEndian.PutUint16(f[2:], uint16(len(f)))
 		binary.BigEndian.PutUint16(f[4:], id)
-		binary.BigEndian.PutUint16(f[6:], flags) // DF temizlenir
+		flags := uint16(off / 8)
+		if more {
+			flags |= 0x2000
+		}
+		binary.BigEndian.PutUint16(f[6:], flags)
 		f[10], f[11] = 0, 0
 		binary.BigEndian.PutUint16(f[10:], checksum(0, f[:ihl]))
 		return f
 	}
-	return [][]byte{part(body[:cut], 0x2000), part(body[cut:], uint16(cut/8))}
+	bounds := append(append([]int{0}, cuts...), len(body))
+	out := make([][]byte, 0, len(bounds)-1)
+	for i := 0; i < len(bounds)-1; i++ {
+		out = append(out, part(body[bounds[i]:bounds[i+1]], bounds[i], i < len(bounds)-2))
+	}
+	return out
 }
+
+func ipFragment(b []byte) [][]byte { return ipFragmentN(b, 2) }

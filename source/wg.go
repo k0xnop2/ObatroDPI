@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -46,7 +45,7 @@ func parseWG(text string) (*wgConfig, error) {
 		case "privatekey", "publickey", "presharedkey":
 			raw, err := base64.StdEncoding.DecodeString(v)
 			if err != nil || len(raw) != 32 {
-				return nil, fmt.Errorf("geçersiz %s", k)
+				return nil, fmt.Errorf(tr("geçersiz %s"), k)
 			}
 			h := hex.EncodeToString(raw)
 			switch k {
@@ -77,7 +76,7 @@ func parseWG(text string) (*wgConfig, error) {
 		}
 	}
 	if private == "" || public == "" || c.endpoint == "" || len(c.addrs) == 0 || c.peerCount != 1 {
-		return nil, errors.New("WireGuard dosyası eksik: PrivateKey, Address, PublicKey, Endpoint ve tek [Peer] gerekli")
+		return nil, trErr("WireGuard dosyası eksik: PrivateKey, Address, PublicKey, Endpoint ve tek [Peer] gerekli")
 	}
 	if len(c.dns) == 0 {
 		c.dns = []netip.Addr{netip.MustParseAddr("1.1.1.1")}

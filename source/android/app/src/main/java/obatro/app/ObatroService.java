@@ -27,15 +27,16 @@ public class ObatroService extends VpnService {
             shutdown();
             return START_NOT_STICKY;
         }
+        boolean en = Core.english(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("vpn", "Bağlantı", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("vpn", en ? "Connection" : "Bağlantı", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         startForeground(1, new Notification.Builder(this, "vpn")
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle("Obatro bağlı")
+                .setContentTitle(en ? "Obatro connected" : "Obatro bağlı")
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "Kes", PendingIntent.getService(this, 1,
+                .addAction(new Notification.Action.Builder(null, en ? "Disconnect" : "Kes", PendingIntent.getService(this, 1,
                         new Intent(this, ObatroService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)).build())
                 .build());
         try {

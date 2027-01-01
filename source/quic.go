@@ -517,7 +517,7 @@ func (g *quicGate) handle(r quicRules, flow, ip string, d []byte) quicVerdict {
 		}
 		if f.attempts >= quicGiveUp {
 			g.bad[ip] = now.Add(10 * time.Minute)
-			log.Printf("QUIC %s yanıt vermiyor, TCP'ye dönülüyor (%s)", f.host, ip)
+			log.Printf(tr("QUIC %s yanıt vermiyor, TCP'ye dönülüyor (%s)"), f.host, ip)
 			return quicVerdict{drop: true}
 		}
 	}
@@ -537,11 +537,11 @@ func (g *quicGate) handle(r quicRules, flow, ip string, d []byte) quicVerdict {
 				f.direct = match(r.direct, f.host)
 				if !f.direct && r.server && match(r.tunnel, f.host) {
 					f.drop = true // TCP'ye dönsün ve tünelden geçsin
-					log.Printf("QUIC %s engellendi (tünel listesinde)", f.host)
+					log.Printf(tr("QUIC %s engellendi (tünel listesinde)"), f.host)
 					return quicVerdict{drop: true}
 				}
 				if !f.direct {
-					log.Printf("QUIC %s -> parçalama (%s)", f.host, r.mode)
+					log.Printf(tr("QUIC %s -> parçalama (%s)"), f.host, r.mode)
 				}
 				break
 			}

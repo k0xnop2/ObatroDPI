@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -43,7 +42,7 @@ func openDivert(filter string, priority int16) (*divert, error) {
 	// DLL yalnızca uygulamanın kendi klasöründen yüklenir.
 	dll := syscall.NewLazyDLL(filepath.Join(filepath.Dir(exe), "WinDivert.dll"))
 	if err := dll.Load(); err != nil {
-		return nil, errors.New("WinDivert.dll bulunamadı (exe ile aynı klasörde olmalı)")
+		return nil, trErr("WinDivert.dll bulunamadı (exe ile aynı klasörde olmalı)")
 	}
 	f, err := syscall.BytePtrFromString(filter)
 	if err != nil {
@@ -51,7 +50,7 @@ func openDivert(filter string, priority int16) (*divert, error) {
 	}
 	h, _, e := dll.NewProc("WinDivertOpen").Call(uintptr(unsafe.Pointer(f)), 0, uintptr(priority), 0)
 	if h == ^uintptr(0) {
-		return nil, fmt.Errorf("WinDivert açılamadı (yönetici olarak çalıştırın): %v", e)
+		return nil, fmt.Errorf(tr("WinDivert açılamadı (yönetici olarak çalıştırın): %v"), e)
 	}
 	return &divert{h, dll.NewProc("WinDivertRecv"), dll.NewProc("WinDivertSend"),
 		dll.NewProc("WinDivertShutdown"), dll.NewProc("WinDivertClose")}, nil
@@ -87,6 +86,7 @@ type engine struct {
 
 	ttl       *ttlTable            // AutoTTL: hedefe göre öğrenilen sahte paket TTL'i
 	rst       *rstGuard            // RSTFilter: enjekte edilmiş RST ayıklama tabanı
+	split     retryGuard           // TCPSplit: yeniden gönderimde bölmeyi bırak
 	helloSeen map[string]time.Time // AutoTTL: aynı ClientHello'nun tekrarını (retransmission) yakalamak için
 }
 
@@ -115,7 +115,7 @@ func startEngine(c Config, tc *TunnelClient) (func(), error) {
 	e := &engine{d: d, cfg: c, hello: fakeHello("www.microsoft.com"),
 		flows: map[string]*udpFlow{}, seen: map[string]time.Time{},
 		tc: tc, direct: strings.Split(c.Direct, ","), own: map[string]bool{},
-		ttl: newTTLTable(), rst: newRSTGuard(), helloSeen: map[string]time.Time{}}
+		ttl: newTTLTable(), rst: newRSTGuard(), helloSeen: map[string]time.Time{}, split: retryGuard{}}
 	if host, _, err := net.SplitHostPort(c.Server); err == nil {
 		ips, _ := net.LookupIP(host)
 		for _, ip := range ips {
@@ -138,7 +138,7 @@ func startEngine(c Config, tc *TunnelClient) (func(), error) {
 			}
 		}
 	}()
-	log.Printf("Paket motoru açık")
+	log.Print(tr("Paket motoru açık"))
 	return func() {
 		d.shut.Call(d.h, 3)
 		<-done
@@ -149,7 +149,7 @@ func startEngine(c Config, tc *TunnelClient) (func(), error) {
 			f.cancel()
 		}
 		e.mu.Unlock()
-		log.Printf("Paket motoru kapandı")
+		log.Print(tr("Paket motoru kapandı"))
 	}, nil
 }
 
@@ -183,22 +183,46 @@ func (e *engine) run() {
 					if e.cfg.AutoTTL {
 						ttl = e.ttl.get(p.dst().String(), e.cfg.TTL)
 					}
-					e.d.write(p.fakeSYN(ttl), fa)
+					ttls := []int{ttl}
+					if e.cfg.FakeTTLLadder {
+						ttls = ttlLadder(ttl)
+					}
+					for _, t := range ttls {
+						e.d.write(p.fakeSYN(t), fa)
+					}
 				}
 				e.d.write(raw, a)
 				continue
 			}
-			if d := p.data(); len(d) > 5 && d[0] == 22 && d[5] == 1 && e.hello != nil && !skipFake(d, p.dst(), e.direct, e.own) {
+			if d := p.data(); len(d) > 5 && d[0] == 22 && d[5] == 1 && !skipFake(d, p.dst(), e.direct, e.own) {
 				ttl := e.cfg.TTL
 				if e.cfg.AutoTTL {
 					ttl = e.ttl.get(p.dst().String(), e.cfg.TTL)
 				}
-				if e.cfg.BadSum {
-					ttl = 0
+				if e.hello != nil {
+					fttl := ttl
+					if e.cfg.BadSum {
+						fttl = 0
+					}
+					ttls := []int{fttl}
+					if e.cfg.FakeTTLLadder && !e.cfg.BadSum {
+						ttls = ttlLadder(fttl)
+					}
+					for _, t := range ttls {
+						e.d.write(p.fake(e.hello, t, e.cfg.BadSum), fa)
+					}
+					if e.cfg.AutoTTL {
+						e.noteHello(p)
+					}
 				}
-				e.d.write(p.fake(e.hello, ttl, e.cfg.BadSum), fa)
-				if e.cfg.AutoTTL {
-					e.noteHello(p)
+				if e.cfg.TCPSplit && e.split.allow(p, time.Now()) {
+					if cut := splitPoint(d); cut > 0 {
+						if parts := p.tcpSplit(cut); parts != nil {
+							e.d.write(parts[1], fa)
+							e.d.write(parts[0], fa)
+							continue
+						}
+					}
 				}
 			}
 			e.d.write(raw, a)
@@ -218,8 +242,14 @@ func (e *engine) run() {
 			if len(e.seen) > 4096 {
 				clear(e.seen)
 			}
+			ttls := []int{e.cfg.TTL}
+			if e.cfg.FakeTTLLadder {
+				ttls = ttlLadder(e.cfg.TTL)
+			}
 			for i := 0; i < 3; i++ {
-				e.d.write(p.fake(junk(64), e.cfg.TTL, false), fa)
+				for _, t := range ttls {
+					e.d.write(p.fake(junk(32+i*16), t, false), fa)
+				}
 			}
 		}
 		e.seen[key] = time.Now()
@@ -289,12 +319,12 @@ func (e *engine) flow(ctx context.Context, key string, f *udpFlow, first packet,
 	target := net.JoinHostPort(first.dst().String(), strconv.Itoa(int(first.dport())))
 	conn, err := e.tc.DialUDP(ctx, target)
 	if err != nil {
-		log.Printf("UDP tünel %s: %v", target, err)
+		log.Printf(tr("UDP tünel %s: %v"), target, err)
 		time.Sleep(3 * time.Second)
 		return
 	}
 	defer conn.Close()
-	log.Printf("UDP tünel açıldı: %s", target)
+	log.Printf(tr("UDP tünel açıldı: %s"), target)
 	a.Flags = a.Flags&^flagOutbound | flagSums
 	activity := make(chan struct{}, 1)
 	go func() {

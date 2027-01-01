@@ -98,7 +98,7 @@ The source archive has also been unpacked into [`source/`](./source/) so files c
 | Platform integrations | [`divert_windows.go`](./source/divert_windows.go), [`android/`](./source/android/) |
 | Tests and setup | [`*_test.go`](./source/), [`scripts/`](./source/scripts/) |
 
-The original [source archive](./obatro-acik-kaynak.zip) is also available.
+Download the latest [icon-updated source archive](./obatro-icon-applied.zip).
 
 ## Screenshots
 

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -48,9 +49,14 @@ type Config struct {
 	AutoTTL     bool   `json:"autottl"`   // sahte paket TTL'sini hedefe göre kendiliğinden ayarla
 	SynDecoy    bool   `json:"syndecoy"`  // SYN öncesi sahte SYN ile DPI durum tablosunu boz
 	RSTFilter   bool   `json:"rstfilter"` // enjekte edilmiş sahte RST paketlerini düşür
-	QUIC        string `json:"quic"`      // block (boş), split, fake, frag
-	Shield      bool   `json:"shield"`    // Oyun Kalkanı
-	ECH         string `json:"ech"`       // tünel sunucusunun ECHConfigList'i (base64)
+	TCPSplit    bool   `json:"tcpsplit"`  // ClientHello'yu iki TCP parçasına böl
+
+	FakeTTLLadder bool `json:"fakettlladder"` // sahte paketleri üç TTL ile gönder
+	QUICFragN     int  `json:"quicfragn"`     // QUIC IP parça sayısı (2-6)
+
+	QUIC        string `json:"quic"`       // block (boş), split, fake, frag
+	Shield      bool   `json:"shield"`     // Oyun Kalkanı
+	ECH         string `json:"ech"`        // tünel sunucusunun ECHConfigList'i (base64)
 }
 
 var defaults = Config{
@@ -114,9 +120,9 @@ func (a *App) syncRouting() error {
 	stop, err := startVPN(a.cfg, func() *Proxy { p, _, _ := a.current(); return p })
 	if err != nil {
 		if e := setSystemProxy(true, proxyAddr); e != nil {
-			return fmt.Errorf("yerel VPN açılamadı: %v; proxy de ayarlanamadı: %v", err, e)
+			return fmt.Errorf(tr("yerel VPN açılamadı: %v; proxy de ayarlanamadı: %v"), err, e)
 		}
-		return fmt.Errorf("yerel VPN açılamadı, sistem proxy'si kullanılıyor: %v", err)
+		return fmt.Errorf(tr("yerel VPN açılamadı, sistem proxy'si kullanılıyor: %v"), err)
 	}
 	a.stopVPN = stop
 	return setSystemProxy(false, proxyAddr)
@@ -168,6 +174,8 @@ func (a *App) vpnRunning() bool {
 	return a.stopVPN != nil
 }
 
+func (a *App) langFile() string { return filepath.Join(filepath.Dir(a.path), "lang") }
+
 func (a *App) strategyFile() string { return filepath.Join(filepath.Dir(a.path), "strategies.json") }
 
 func (a *App) saveStrategies() {
@@ -199,7 +207,7 @@ func (a *App) ui() http.Handler {
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Android'de her uygulama 127.0.0.1'e bağlanabilir: sayfa (ve içindeki belirteç) sır ister.
 		if s := os.Getenv("OBATRO_UI_SECRET"); s != "" && subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("s")), []byte(s)) != 1 {
-			http.Error(w, "yetkisiz", 403)
+			http.Error(w, tr("yetkisiz"), 403)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -209,7 +217,7 @@ func (a *App) ui() http.Handler {
 	api := func(path string, h http.HandlerFunc) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost || r.Header.Get("X-Token") != a.token {
-				http.Error(w, "yetkisiz", 403)
+				http.Error(w, tr("yetkisiz"), 403)
 				return
 			}
 			h(w, r)
@@ -225,6 +233,13 @@ func (a *App) ui() http.Handler {
 		reply(w, map[string]any{"config": c, "on": on, "logs": a.logs.get(), "transport": transport, "vpn": a.vpnRunning(),
 			"learned": p.exportBest(), "stats": map[string]int64{"active": stats.active.Load(),
 				"total": stats.total.Load(), "up": stats.up.Load(), "down": stats.down.Load()}})
+	})
+	api("/api/lang", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 8))
+		english.Store(string(b) == "en")
+		os.MkdirAll(filepath.Dir(a.path), 0o700)
+		os.WriteFile(a.langFile(), b, 0o600)
+		reply(w, true)
 	})
 	api("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		var c Config
@@ -255,7 +270,7 @@ func (a *App) ui() http.Handler {
 		}
 		errs = append(errs, a.syncEngine())
 		if err := errors.Join(errs...); err != nil {
-			http.Error(w, "Kaydedildi, ama: "+err.Error(), 500)
+			http.Error(w, tr("Kaydedildi, ama: ")+err.Error(), 500)
 			return
 		}
 		reply(w, "ok")
@@ -277,7 +292,7 @@ func (a *App) ui() http.Handler {
 	api("/api/probe", func(w http.ResponseWriter, r *http.Request) {
 		host := strings.TrimSpace(r.URL.Query().Get("host"))
 		if host == "" || strings.ContainsAny(host, "/: ") {
-			http.Error(w, "yalnızca alan adı yazın", 400)
+			http.Error(w, tr("yalnızca alan adı yazın"), 400)
 			return
 		}
 		p, _, _ := a.current()
@@ -288,7 +303,7 @@ func (a *App) ui() http.Handler {
 	api("/api/tunneltest", func(w http.ResponseWriter, r *http.Request) {
 		p, _, _ := a.current()
 		if p.Server == nil {
-			http.Error(w, "önce sunucu ayarlarını kaydedin", 400)
+			http.Error(w, tr("önce sunucu ayarlarını kaydedin"), 400)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -315,7 +330,7 @@ func (a *App) ui() http.Handler {
 	// Host denetimi: DNS rebinding ile dışarıdan erişimi engeller.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != uiAddr {
-			http.Error(w, "yetkisiz", 403)
+			http.Error(w, tr("yetkisiz"), 403)
 			return
 		}
 		m.ServeHTTP(w, r)
@@ -323,11 +338,11 @@ func (a *App) ui() http.Handler {
 }
 
 func main() {
-	server := flag.Bool("server", false, "tünel sunucusu olarak çalış")
-	listen := flag.String("listen", ":443", "sunucu adresi")
-	key := flag.String("key", os.Getenv("OBATRO_KEY"), "sunucu anahtarı")
-	noOpen := flag.Bool("no-open", false, "arayüzü otomatik açma")
-	echName := flag.String("ech-name", "", "sunucu: ECH dış adı (telde görünen ad; varsayılan "+defaultECHName+")")
+	server := flag.Bool("server", false, tr("tünel sunucusu olarak çalış"))
+	listen := flag.String("listen", ":443", tr("sunucu adresi"))
+	key := flag.String("key", os.Getenv("OBATRO_KEY"), tr("sunucu anahtarı"))
+	noOpen := flag.Bool("no-open", false, tr("arayüzü otomatik açma"))
+	echName := flag.String("ech-name", "", tr("sunucu: ECH dış adı (telde görünen ad; varsayılan ")+defaultECHName+")")
 	flag.Parse()
 	if *server {
 		log.Fatal(runServer(*listen, *key, *echName))
@@ -353,8 +368,11 @@ func main() {
 	}
 	log.SetOutput(&a.logs)
 	log.SetFlags(log.Ltime)
+	if b, err := os.ReadFile(a.langFile()); err == nil {
+		english.Store(string(b) == "en")
+	}
 	if err := setWG(cfg.WG); err != nil {
-		log.Printf("VPN dosyası uygulanamadı: %v", err)
+		log.Printf(tr("VPN dosyası uygulanamadı: %v"), err)
 	}
 	a.apply(cfg)
 	if b, err := os.ReadFile(a.strategyFile()); err == nil {
@@ -371,7 +389,7 @@ func main() {
 	go http.Serve(pxL, a)
 	startMobile(func() *Proxy { p, _, _ := a.current(); return p })
 	go http.Serve(uiL, a.ui())
-	log.Printf("Obatro hazır. Proxy: %s", proxyAddr)
+	log.Printf(tr("Obatro hazır. Proxy: %s"), proxyAddr)
 	if !*noOpen {
 		openBrowser("http://" + uiAddr)
 	}

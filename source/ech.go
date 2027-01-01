@@ -30,7 +30,7 @@ type echState struct {
 // newECH, bir X25519 anahtarı ve ona ait ECHConfig üretir.
 func newECH(name string) (echState, error) {
 	if len(name) < 4 || len(name) > 253 || !strings.Contains(name, ".") {
-		return echState{}, errors.New("-ech-name geçerli bir alan adı olmalı")
+		return echState{}, trErr("-ech-name geçerli bir alan adı olmalı")
 	}
 	k, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
@@ -93,7 +93,7 @@ func decodeECH(text string) ([]byte, error) {
 	}
 	b, err := base64.StdEncoding.DecodeString(text)
 	if err != nil || len(b) < 6 || int(binary.BigEndian.Uint16(b))+2 != len(b) {
-		return nil, errors.New("ECH değeri geçersiz; bağlantı kodunu yeniden yapıştırın")
+		return nil, trErr("ECH değeri geçersiz; bağlantı kodunu yeniden yapıştırın")
 	}
 	return b, nil
 }

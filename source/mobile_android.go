@@ -61,14 +61,14 @@ func startMobile(current func() *Proxy) {
 			if running { // durdurma ya da yeniden başlatma
 				engine.Stop()
 				running = false
-				log.Print("Tam VPN kapandı")
+				log.Print(tr("Tam VPN kapandı"))
 			}
 			if b[0] == 's' && len(fds) == 1 {
 				engine.Insert(&engine.Key{Device: "fd://" + strconv.Itoa(fds[0]), MTU: 1500,
 					Proxy: "socks5://" + socksAddr, LogLevel: "warn", UDPTimeout: time.Minute})
 				engine.Start()
 				running = true
-				log.Print("Tam VPN açık")
+				log.Print(tr("Tam VPN açık"))
 			}
 			c.Close()
 		}

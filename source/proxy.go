@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/binary"
-	"errors"
 	"io"
 	"log"
 	"net"
@@ -148,7 +147,7 @@ func (p *Proxy) dialDirect(ctx context.Context, addr string) (net.Conn, error) {
 		}
 	}
 	if err == nil {
-		err = errors.New("adres bulunamadı")
+		err = trErr("adres bulunamadı")
 	}
 	return nil, err
 }
@@ -187,7 +186,7 @@ func (p *Proxy) try(ctx context.Context, i int, hello []byte, dial func(context.
 	}
 	c.Close()
 	if err == nil {
-		err = errors.New("TLS uyarısı alındı")
+		err = trErr("TLS uyarısı alındı")
 	}
 	return attempt{i: i, err: err}
 }
@@ -211,7 +210,7 @@ func (p *Proxy) race(ctx context.Context, host string, dial func(context.Context
 	start()
 	hedge := time.NewTicker(hedgeDelay)
 	defer hedge.Stop()
-	last := attempt{err: errors.New("yöntem yok")}
+	last := attempt{err: trErr("yöntem yok")}
 	for running > 0 {
 		select {
 		case <-hedge.C:
@@ -230,7 +229,7 @@ func (p *Proxy) race(ctx context.Context, host string, dial func(context.Context
 				return r
 			}
 			last = r
-			log.Printf("%s: %s başarısız (%v)", host, strategies[r.i].Name, r.err)
+			log.Printf(tr("%s: %s başarısız (%v)"), host, tr(strategies[r.i].Name), r.err)
 			if r.dialErr {
 				next = len(order) // adrese ulaşılamıyor: yeni deneme açma
 			}
@@ -253,7 +252,7 @@ func (p *Proxy) route(ctx context.Context, host, tunnelAddr string, direct func(
 		ctx = bypassVPN(ctx)
 		r := p.try(ctx, 0, hello, direct)
 		if r.err == nil {
-			log.Printf("%s -> doğrudan", host)
+			log.Printf(tr("%s -> doğrudan"), host)
 		}
 		return r.c, r.resp, r.err
 	}
@@ -261,10 +260,10 @@ func (p *Proxy) route(ctx context.Context, host, tunnelAddr string, direct func(
 	if p.tunneled(host) || p.escalated(host) {
 		r := p.try(ctx, 0, hello, viaTunnel)
 		if r.err == nil {
-			log.Printf("%s -> tünel (%s)", host, p.Server.Transport())
+			log.Printf(tr("%s -> tünel (%s)"), host, p.Server.Transport())
 			return r.c, r.resp, nil
 		}
-		log.Printf("%s: tünel başarısız, yerel yöntemler deneniyor (%v)", host, r.err)
+		log.Printf(tr("%s: tünel başarısız, yerel yöntemler deneniyor (%v)"), host, r.err)
 	}
 	r := p.race(ctx, host, direct, hello)
 	if r.err != nil {
@@ -272,14 +271,14 @@ func (p *Proxy) route(ctx context.Context, host, tunnelAddr string, direct func(
 		if p.Server != nil && !p.tunneled(host) {
 			if t := p.try(ctx, 0, hello, viaTunnel); t.err == nil {
 				p.blocked.Store(host, time.Now().Add(30*time.Minute))
-				log.Printf("%s: doğrudan açılamadı, 30 dakika tünelden gidecek", host)
+				log.Printf(tr("%s: doğrudan açılamadı, 30 dakika tünelden gidecek"), host)
 				return t.c, t.resp, nil
 			}
 		}
 		return nil, nil, r.err
 	}
 	p.learn(host, r.i)
-	log.Printf("%s -> %s", host, strategies[r.i].Name)
+	log.Printf("%s -> %s", host, tr(strategies[r.i].Name))
 	return r.c, r.resp, nil
 }
 
@@ -317,7 +316,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	hj, ok := w.(http.Hijacker)
 	if !ok {
-		http.Error(w, "desteklenmiyor", 500)
+		http.Error(w, tr("desteklenmiyor"), 500)
 		return
 	}
 	client, rw, err := hj.Hijack()
@@ -357,7 +356,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client.SetReadDeadline(time.Time{})
 	server, resp, err := p.connect(context.Background(), r.Host, hello)
 	if err != nil {
-		log.Printf("%s: tüm yöntemler başarısız: %v", r.Host, err)
+		log.Printf(tr("%s: tüm yöntemler başarısız: %v"), r.Host, err)
 		return
 	}
 	defer server.Close()
@@ -372,7 +371,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // plain, şifresiz HTTP isteklerini iletir.
 func (p *Proxy) plain(w http.ResponseWriter, r *http.Request) {
 	if !r.URL.IsAbs() {
-		http.Error(w, "bu bir proxy'dir", 400)
+		http.Error(w, tr("bu bir proxy'dir"), 400)
 		return
 	}
 	p.trOnce.Do(func() {

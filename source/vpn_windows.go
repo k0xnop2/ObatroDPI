@@ -59,7 +59,7 @@ func startVPN(c Config, current func() *Proxy) (func(), error) {
 	hidden("netsh", "advfirewall", "firewall", "delete", "rule", firewallRule)
 	if err := hidden("netsh", "advfirewall", "firewall", "add", "rule", firewallRule, "dir=in", "action=allow",
 		"protocol=TCP", "localport="+strconv.Itoa(vpnPort), "program="+exe); err != nil {
-		log.Printf("Güvenlik duvarı kuralı eklenemedi: %v", err)
+		log.Printf(tr("Güvenlik duvarı kuralı eklenemedi: %v"), err)
 	}
 	vpnActive.Store(true)
 	go func() {
@@ -105,7 +105,7 @@ func startVPN(c Config, current func() *Proxy) (func(), error) {
 					}
 					v := quic.handle(r, fmt.Sprint(p.sport(), p.dst()), p.dst().String(), p.data())
 					if !v.drop {
-						sendQUICPacket(d, p, a, v, ttl, c.BadSum)
+						sendQUICPacket(d, p, a, v, ttl, c.BadSum, quicFragN(c.QUICFragN))
 					}
 				case p.dport() == 53 && !localName(dnsName(p.data())):
 					select {
@@ -139,7 +139,7 @@ func startVPN(c Config, current func() *Proxy) (func(), error) {
 		}
 	}()
 	hidden("ipconfig", "/flushdns")
-	log.Printf("Yerel VPN açık")
+	log.Print(tr("Yerel VPN açık"))
 	return func() {
 		vpnActive.Store(false)
 		d.shut.Call(d.h, 3)
@@ -147,12 +147,22 @@ func startVPN(c Config, current func() *Proxy) (func(), error) {
 		d.closeP.Call(d.h)
 		l.Close()
 		hidden("netsh", "advfirewall", "firewall", "delete", "rule", firewallRule)
-		log.Printf("Yerel VPN kapandı")
+		log.Print(tr("Yerel VPN kapandı"))
 	}, nil
 }
 
+func quicFragN(n int) int {
+	if n < 2 {
+		return 2
+	}
+	if n > 6 {
+		return 6
+	}
+	return n
+}
+
 // sendQUICPacket, karara göre sahte paketi ve (gerekirse parçalanmış) gerçek paketi yazar.
-func sendQUICPacket(d *divert, p packet, a wdAddr, v quicVerdict, ttl int, badSum bool) {
+func sendQUICPacket(d *divert, p packet, a wdAddr, v quicVerdict, ttl int, badSum bool, fragN int) {
 	fa := a
 	fa.Flags |= flagSums
 	if v.fake {
@@ -168,9 +178,10 @@ func sendQUICPacket(d *divert, p packet, a wdAddr, v quicVerdict, ttl int, badSu
 	}
 	out := p.fake(v.data, 0, false) // aynı başlıklar, yeni veri
 	if v.frag {
-		if parts := ipFragment(out); parts != nil {
-			d.write(parts[1], fa) // ters sırayla
-			d.write(parts[0], fa)
+		if parts := ipFragmentN(out, fragN); parts != nil {
+			for i := len(parts) - 1; i >= 0; i-- { // ters sırayla
+				d.write(parts[i], fa)
+			}
 			return
 		}
 	}

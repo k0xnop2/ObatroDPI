@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"math/rand/v2"
 	"net"
 	"sort"
@@ -62,6 +61,7 @@ type Strategy struct {
 	Multi    bool // SNI'yi rastgele uzunlukta 5-10 kayda böl
 	Pace     bool // parçaları ayrı yazıp rastgele bekle (bkz. jitter)
 	TCP      bool // SNI ortasından ayrı TCP parçaları gönder
+	TCPMulti bool // TCP: tek kesim yerine her TLS kaydını ayrı TCP yazımıyla gönder
 	Disorder bool // ilk TCP parçasını TTL=1 ile gönder (sıra bozma)
 	OOB      bool // SNI ortasına acil veri baytı koy
 }
@@ -80,6 +80,20 @@ var strategies = []Strategy{
 	{Name: "coklu-kayit", Multi: true},
 	{Name: "coklu-kayit+bekleme", Multi: true, Pace: true},
 	{Name: "coklu-kayit+sira-bozma", Multi: true, TCP: true, Disorder: true},
+	{Name: "coklu-tcp-bolme", Multi: true, TCP: true, TCPMulti: true},
+	{Name: "coklu-tcp-bolme+sira-bozma", Multi: true, TCP: true, TCPMulti: true, Disorder: true},
+}
+
+// splitPoint, kesim yeri: alan adının ortası, yoksa verinin ortası.
+func splitPoint(d []byte) int {
+	if len(d) <= 6 {
+		return 0
+	}
+	// büyük ClientHello iki pakete bölünebiliyor, findSNI yetmiyor
+	if a, z, _, ok := scanSNI(d); ok {
+		return a + (z-a)/2
+	}
+	return len(d) / 2
 }
 
 // fragment, tek bir ClientHello kaydını birden çok TLS kaydına çevirir.
@@ -162,6 +176,32 @@ func sendTCPSplit(c net.Conn, data []byte, cut int, disorder bool) error {
 	return err
 }
 
+// sendTCPMulti, her kaydı ayrı yazar.
+func sendTCPMulti(c net.Conn, parts [][]byte, disorder bool) error {
+	tc, isTCP := c.(*net.TCPConn)
+	for i, part := range parts {
+		if i > 0 {
+			time.Sleep(jitter(2, 8))
+		}
+		if disorder && i == 0 && isTCP {
+			if err := setTTL(tc, 1); err != nil {
+				return err
+			}
+		}
+		_, err := c.Write(part)
+		if disorder && i == 0 && isTCP {
+			time.Sleep(jitter(2, 18)) // TTL geri alınmadan çıksın
+			if e := setTTL(tc, 64); err == nil {
+				err = e
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // sniBytes, mümkünse ilk kayıttaki alan adını döndürür.
 func sniBytes(data []byte) []byte {
 	if len(data) < 6 {
@@ -182,7 +222,7 @@ func sendHello(c net.Conn, rec []byte, s Strategy) error {
 	if s.OOB {
 		tc, ok := c.(*net.TCPConn)
 		if !ok {
-			return errors.New("oob yalnızca doğrudan TCP'de çalışır")
+			return trErr("oob yalnızca doğrudan TCP'de çalışır")
 		}
 		cut := 1
 		if name := sniBytes(rec); name != nil {
@@ -196,6 +236,9 @@ func sendHello(c net.Conn, rec []byte, s Strategy) error {
 		return err
 	}
 	if s.TCP {
+		if s.TCPMulti {
+			return sendTCPMulti(c, parts, s.Disorder)
+		}
 		first := 0
 		if len(parts) > 1 { // ilk TCP parçası, ilk kaydın sonundan hemen önce bitsin
 			first = len(parts[0]) - 1

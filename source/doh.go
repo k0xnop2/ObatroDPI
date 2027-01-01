@@ -76,7 +76,7 @@ func resolveDoH(ctx context.Context, name string) ([]string, error) {
 }
 
 func dohQuery(ctx context.Context, name, kind string, code int) ([]string, error) {
-	var last error = errors.New("DNS yanıtı yok: " + name)
+	var last error = errors.New(tr("DNS yanıtı yok: ") + name)
 	for i, s := range dohServers {
 		req, err := http.NewRequestWithContext(ctx, "GET",
 			"https://"+s.host+s.path+"?type="+kind+"&name="+url.QueryEscape(name), nil)

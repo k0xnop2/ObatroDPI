@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
         try {
             Core.start(this);
         } catch (java.io.IOException e) {
-            Toast.makeText(this, "Çekirdek başlatılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, (Core.english(this) ? "Could not start the core: " : "Çekirdek başlatılamadı: ") + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
         final String url = PANEL + "?s=" + Core.secret(this);
         WebView web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -61,6 +62,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean vpnRunning() {
             return ObatroService.running;
+        }
+
+        @JavascriptInterface
+        public void setLang(String lang) {
+            getSharedPreferences("obatro", MODE_PRIVATE).edit().putString("lang", lang).apply();
         }
 
         @JavascriptInterface

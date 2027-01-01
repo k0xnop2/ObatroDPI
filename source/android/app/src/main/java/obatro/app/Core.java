@@ -24,6 +24,10 @@ final class Core {
         return s;
     }
 
+    static boolean english(Context c) {
+        return "en".equals(c.getSharedPreferences("obatro", Context.MODE_PRIVATE).getString("lang", "tr"));
+    }
+
     static synchronized void start(Context c) throws IOException {
         if (process != null && process.isAlive()) return;
         StringBuilder dns = new StringBuilder();
