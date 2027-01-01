@@ -49,22 +49,29 @@ flowchart TD
 
 ## Quick start
 
+### Downloads — latest release
+
+Get ready-to-use files from [ObatroDPI v1.0.0.1 Releases](https://github.com/k0xnop2/ObatroDPI/releases/tag/v1.0.0.1):
+
+- [Windows app (GUI)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/Obatro.exe)
+- [Windows console build](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro-console.exe)
+- [Android APK (Android 10+, arm64)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.apk)
+- [Linux server (x86_64)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro-server-linux)
+- [Windows launcher script](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/yonetici-olarak-baslat.bat)
+- [Linux server installer](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/sunucu-kur.sh) and [systemd service](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.service)
+- [Source code with GPL license](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/ObatroDPI-v1.0.0.1-source.zip)
+
 ### Windows
 
-1. Install Go 1.26 or later and build from the `source/` directory:
-
-   ```sh
-   go build -o Obatro.exe .
-   ```
-
-2. Start `Obatro.exe` and open `http://127.0.0.1:8880`.
-3. Select **Bağlan** (Connect). Read the platform notes before enabling the advanced packet engine: it requires administrator privileges and the matching WinDivert files.
+1. Download [Obatro.exe](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/Obatro.exe).
+2. Run it and open `http://127.0.0.1:8880`.
+3. Select **Bağlan** (Connect). The advanced packet engine requires administrator privileges and matching WinDivert files; the basic local proxy does not.
 
 If Obatro exits unexpectedly, check Windows **Settings → Network & internet → Proxy** and turn off the proxy if it remains enabled.
 
 ### Android
 
-Build the Android arm64 APK from source using the Android build steps in [`source/.github/workflows/build.yml`](./source/.github/workflows/build.yml). Install the APK on Android 10+, tap **Bağlan** (Connect), and grant Android's VPN permission. The Windows packet engine is not part of the Android client.
+Download the [Android APK](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.apk) for Android 10+ arm64, install it, tap **Bağlan** (Connect), and grant Android's VPN permission. The Windows packet engine is not part of the Android client.
 
 ### Build and test the Go source
 
@@ -98,7 +105,7 @@ The source archive has also been unpacked into [`source/`](./source/) so files c
 | Platform integrations | [`divert_windows.go`](./source/divert_windows.go), [`android/`](./source/android/) |
 | Tests and setup | [`*_test.go`](./source/), [`scripts/`](./source/scripts/) |
 
-Download the latest [icon-updated source archive](./obatro-icon-applied.zip).
+Download the [latest source archive](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/ObatroDPI-v1.0.0.1-source.zip).
 
 ## Screenshots
 

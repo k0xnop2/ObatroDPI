@@ -6,17 +6,29 @@ Obatro; Windows ve Android'de DPI kaynaklı bağlantı sorunlarını gidermeye y
 
 ## Hızlı başla
 
+### İndir — en güncel sürüm
+
+Hazır dosyalar [ObatroDPI v1.0.0.1 Releases](https://github.com/k0xnop2/ObatroDPI/releases/tag/v1.0.0.1) sayfasında:
+
+- [Windows uygulaması (arayüzlü)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/Obatro.exe)
+- [Windows konsol sürümü](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro-console.exe)
+- [Android APK (Android 10+, arm64)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.apk)
+- [Linux sunucusu (x86_64)](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro-server-linux)
+- [Windows başlatma betiği](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/yonetici-olarak-baslat.bat)
+- [Linux sunucu kurulum betiği](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/sunucu-kur.sh) ve [systemd servis dosyası](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.service)
+- [GPL lisanslı kaynak kodu ZIP'i](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/ObatroDPI-v1.0.0.1-source.zip)
+
 ### Windows
 
-1. Go 1.26 veya üzerini kurup `source/` klasöründe `go build -o Obatro.exe .` komutuyla derle.
-2. `Obatro.exe` dosyasını çalıştır ve `http://127.0.0.1:8880` panelini aç.
-3. **Bağlan**'a bas. Gelişmiş paket motoru yönetici izni ve uygun WinDivert dosyalarını gerektirir.
+1. [Obatro.exe](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/Obatro.exe) dosyasını indir.
+2. Çalıştır ve `http://127.0.0.1:8880` panelini aç.
+3. **Bağlan**'a bas. Gelişmiş paket motoru yönetici izni ve uygun WinDivert dosyalarını gerektirir; temel yerel proxy için gerekmez.
 
 Program beklenmedik şekilde kapanırsa Windows **Ayarlar → Ağ ve internet → Proxy** bölümünü kontrol et; proxy açık kaldıysa kapat.
 
 ### Android
 
-Android 10+ arm64 cihazlar için APK'yı [`source/.github/workflows/build.yml`](./source/.github/workflows/build.yml) içindeki Android derleme adımlarıyla oluştur. APK'yı kur, **Bağlan**'a bas ve Android VPN iznini ver. Windows paket motoru Android'de bulunmaz.
+Android 10+ arm64 için [APK'yı indir](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/obatro.apk), kur, **Bağlan**'a bas ve Android VPN iznini ver. Windows paket motoru Android'de bulunmaz.
 
 ### Kaynaktan derleme ve test
 
@@ -38,4 +50,4 @@ Sunucu veya WireGuard tüneli yapılandırılmadan Obatro tüm trafiği şifrele
 
 ## Kaynak ve lisans
 
-Kaynak dosyalarını [`source/`](./source/) içinde inceleyebilir veya [ZIP arşivini](./obatro-acik-kaynak.zip) indirebilirsin. Proje [GPL-3.0-only](./LICENSE) lisanslıdır.
+Kaynak dosyalarını [`source/`](./source/) içinde inceleyebilir veya [güncel ZIP arşivini](https://github.com/k0xnop2/ObatroDPI/releases/download/v1.0.0.1/ObatroDPI-v1.0.0.1-source.zip) indirebilirsin. Proje [GPL-3.0-only](./LICENSE) lisanslıdır.
